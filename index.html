@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fit Flow Pro</title>
+
+<link rel="manifest" href="manifest.json">
+
+<style>
+body {
+  margin:0;
+  font-family:-apple-system,sans-serif;
+  background:linear-gradient(135deg,#fdfbfb,#ebedff);
+}
+
+.container {
+  max-width:420px;
+  margin:auto;
+  padding:15px;
+}
+
+h1 {
+  text-align:center;
+  color:#6c63ff;
+}
+
+.tabs, .select {
+  display:flex;
+  gap:10px;
+  margin-bottom:15px;
+}
+
+button {
+  flex:1;
+  padding:10px;
+  border:none;
+  border-radius:12px;
+  cursor:pointer;
+  background:#fff;
+  transition:0.2s;
+}
+
+button:active { transform:scale(0.95); }
+
+.active {
+  background:#6c63ff;
+  color:#fff;
+}
+
+.card {
+  background:#fff;
+  border-radius:18px;
+  padding:15px;
+  margin-bottom:12px;
+  box-shadow:0 8px 20px rgba(0,0,0,0.08);
+  animation:fade 0.4s;
+}
+
+@keyframes fade {
+  from {opacity:0; transform:translateY(10px);}
+  to {opacity:1; transform:translateY(0);}
+}
+
+.progressbar {
+  height:8px;
+  background:#eee;
+  border-radius:10px;
+  overflow:hidden;
+  margin-top:10px;
+}
+
+.progress {
+  height:100%;
+  background:#ff8fab;
+  width:0%;
+}
+
+.timer {
+  font-size:48px;
+  text-align:center;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>✨ Fit Flow</h1>
+
+<div class="tabs">
+<button onclick="tab('w')" id="tw" class="active">Тренировки</button>
+<button onclick="tab('t')" id="tt">Таймер</button>
+</div>
+
+<div id="workouts">
+
+<div class="select">
+<button onclick="setW('A')" id="wA" class="active">A</button>
+<button onclick="setW('B')" id="wB">B</button>
+<button onclick="setW('C')" id="wC">C</button>
+</div>
+
+<div id="progressWrap" class="progressbar">
+<div id="progress" class="progress"></div>
+</div>
+
+<div id="list"></div>
+
+</div>
+
+<div id="timer" style="display:none">
+
+<div class="card">
+Работа <input id="work" value="40" style="width:60px">
+Отдых <input id="rest" value="15" style="width:60px">
+</div>
+
+<div class="card">
+<div class="timer" id="time">00:40</div>
+<button onclick="start()">Старт</button>
+<button onclick="pause()">Пауза</button>
+<button onclick="reset()">Сброс</button>
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+// ДАННЫЕ
+const workouts = {
+A:["Румынская тяга","Выпады","Фитбол ноги","Пресс"],
+B:["Присед","Болгарские","Отведения","Планка"],
+C:["Тяга 1 нога","Степы","Фитбол","Пресс"]
+};
+
+let current="A";
+
+// РЕНДЕР
+function render(){
+let done = JSON.parse(localStorage.getItem("done_"+current)||"[]");
+
+let html="";
+workouts[current].forEach((e,i)=>{
+html+=`
+<div class="card">
+<label>
+<input type="checkbox" ${done[i]?"checked":""} onchange="toggle(${i})">
+<b>${e}</b>
+</label>
+</div>`;
+});
+
+document.getElementById("list").innerHTML=html;
+updateProgress();
+}
+
+// ЧЕКБОКС
+function toggle(i){
+let done = JSON.parse(localStorage.getItem("done_"+current)||"[]");
+done[i]=!done[i];
+localStorage.setItem("done_"+current,JSON.stringify(done));
+updateProgress();
+}
+
+// ПРОГРЕСС
+function updateProgress(){
+let done = JSON.parse(localStorage.getItem("done_"+current)||"[]");
+let total = workouts[current].length;
+let count = done.filter(Boolean).length;
+document.getElementById("progress").style.width = (count/total*100)+"%";
+}
+
+// ВЫБОР
+function setW(w){
+current=w;
+document.querySelectorAll(".select button").forEach(b=>b.classList.remove("active"));
+document.getElementById("w"+w).classList.add("active");
+render();
+}
+
+// ТАБЫ
+function tab(t){
+document.getElementById("workouts").style.display=t==="w"?"block":"none";
+document.getElementById("timer").style.display=t==="t"?"block":"none";
+}
+
+// ТАЙМЕР
+let t=40, int, isRest=false;
+
+function beep(){
+const ctx=new (window.AudioContext||window.webkitAudioContext)();
+const o=ctx.createOscillator();
+o.connect(ctx.destination);
+o.start();
+setTimeout(()=>o.stop(),100);
+}
+
+function start(){
+let work=parseInt(document.getElementById("work").value);
+let rest=parseInt(document.getElementById("rest").value);
+
+int=setInterval(()=>{
+t--;
+document.getElementById("time").innerText="00:"+(t<10?"0"+t:t);
+
+if(t<=0){
+beep();
+isRest=!isRest;
+t=isRest?rest:work;
+}
+},1000);
+}
+
+function pause(){clearInterval(int);}
+function reset(){
+clearInterval(int);
+t=parseInt(document.getElementById("work").value);
+}
+
+// PWA
+if ('serviceWorker' in navigator) {
+navigator.serviceWorker.register('sw.js');
+}
+
+render();
+
+</script>
+
+</body>
+</html>
